@@ -1,0 +1,82 @@
+const express = require('express');
+const path = require('path');
+const fs = require('fs');
+const cors = require('cors');
+const helmet = require('helmet');
+const rateLimit = require('express-rate-limit');
+
+const SeatLockManager = require('./services/seatLockManager');
+const authRoutes = require('./routes/auth');
+const movieRoutes = require('./routes/movies');
+const showtimeRoutes = require('./routes/showtimes');
+const ticketRoutes = require('./routes/tickets');
+const adminRoutes = require('./routes/admin');
+
+function createApp({ seatLockManager } = {}) {
+    const app = express();
+    const lockManager = seatLockManager || new SeatLockManager(Number(process.env.SEAT_LOCK_TTL_MS) || 300000);
+    app.set('seatLockManager', lockManager);
+
+    app.use(helmet({
+        contentSecurityPolicy: false
+    }));
+
+    const allowedOrigin = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
+    app.use(cors({
+        origin: [allowedOrigin, 'http://localhost:3000', 'http://127.0.0.1:5173'],
+        credentials: true
+    }));
+
+    app.use(express.json({ limit: '1mb' }));
+    app.use(express.urlencoded({ extended: true }));
+
+    const authLimiter = rateLimit({
+        windowMs: 15 * 60 * 1000,
+        max: 100,
+        standardHeaders: true,
+        legacyHeaders: false
+    });
+
+    app.get('/api/health', (req, res) => {
+        res.json({ status: 'ok', service: 'kruzx-cinema-api' });
+    });
+
+    app.use('/api/auth', authLimiter, authRoutes);
+    app.use('/api/movies', movieRoutes);
+    app.use('/api/showtimes', showtimeRoutes);
+    app.use('/api/tickets', ticketRoutes);
+    app.use('/api/admin', adminRoutes);
+
+    // Serve static images from legacy public/images if present
+    const legacyImagesDir = path.join(__dirname, '..', 'public', 'images');
+    if (fs.existsSync(legacyImagesDir)) {
+        app.use('/images', express.static(legacyImagesDir));
+    }
+
+    // Serve built React SPA in production
+    const clientDistDir = path.join(__dirname, '..', 'client', 'dist');
+    if (fs.existsSync(clientDistDir)) {
+        app.use(express.static(clientDistDir));
+        app.get(/^(?!\/api\/|\/socket\.io\/).*/, (req, res) => {
+            res.sendFile(path.join(clientDistDir, 'index.html'));
+        });
+    }
+
+    // Centralized error handler
+    app.use((err, req, res, _next) => {
+        if (err.name === 'CastError') {
+            return res.status(400).json({ error: 'Invalid resource ID format.' });
+        }
+        if (err.name === 'ValidationError') {
+            return res.status(400).json({ error: err.message });
+        }
+        console.error('Unhandled error:', err);
+        return res.status(err.status || 500).json({
+            error: err.message || 'Internal server error.'
+        });
+    });
+
+    return app;
+}
+
+module.exports = { createApp };
