@@ -1,0 +1,10 @@
+node_modules/
+**/node_modules/
+client/dist/
+**/client/dist/
+data/
+uploads/
+.vscode/
+.env
+*.log
+.DS_Store
