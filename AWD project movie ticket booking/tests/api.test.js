@@ -7,8 +7,10 @@ const { createApp } = require('../server/app');
 const SeatLockManager = require('../server/services/seatLockManager');
 const User = require('../server/models/User');
 const Movie = require('../server/models/Movie');
+const Theatre = require('../server/models/Theatre');
 const Showtime = require('../server/models/Showtime');
 const Ticket = require('../server/models/Ticket');
+const Payment = require('../server/models/Payment');
 
 const TEST_MONGO_URI = process.env.TEST_MONGO_URI || 'mongodb://127.0.0.1:27017/kruzx_cinema_test';
 
@@ -23,8 +25,10 @@ test.before(async () => {
         await Promise.all([
             User.deleteMany({}),
             Movie.deleteMany({}),
+            Theatre.deleteMany({}),
             Showtime.deleteMany({}),
-            Ticket.deleteMany({})
+            Ticket.deleteMany({}),
+            Payment.deleteMany({})
         ]);
         lockManager = new SeatLockManager(60000);
         app = createApp({ seatLockManager: lockManager });
@@ -41,13 +45,13 @@ test.after(async () => {
     }
 });
 
-test('API Integration: Auth RBAC, atomic concurrency booking, lock conflict, and cancellation', async (t) => {
+test('API Integration: Multi-theatre, Razorpay INR order/verify, atomic concurrency, lock conflict, and refund cancel', async (t) => {
     if (!dbConnected) {
         t.skip('MongoDB instance not reachable');
         return;
     }
 
-    // 1. Register first user (admin) & second user (guest)
+    // 1. Register admin & guest
     const adminRes = await request(app)
         .post('/api/auth/register')
         .send({ name: 'Admin User', email: 'admin@test.local', password: 'Password123' })
@@ -62,21 +66,31 @@ test('API Integration: Auth RBAC, atomic concurrency booking, lock conflict, and
     assert.equal(userRes.body.role, 'user');
     const guestToken = userRes.body.token;
 
-    // 2. Non-admin cannot access admin analytics
+    // 2. Non-admin blocked from admin routes
     await request(app)
         .get('/api/admin/analytics')
         .set('Authorization', `Bearer ${guestToken}`)
         .expect(403);
 
-    // 3. Admin creates movie + showtime
+    // 3. Admin creates Theatre + Movie + Showtime in INR
+    const theatreRes = await request(app)
+        .post('/api/theatres')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+            name: 'PVR Test IMAX',
+            city: 'Ahmedabad',
+            area: 'Thaltej'
+        })
+        .expect(201);
+
     const movieRes = await request(app)
         .post('/api/movies')
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
             title: 'Test Odyssey',
             genre: 'Sci-Fi',
-            rating: 'PG-13',
-            price: 15,
+            rating: 'UA 13+',
+            price: 300,
             description: 'Integration test film'
         })
         .expect(201);
@@ -86,10 +100,10 @@ test('API Integration: Auth RBAC, atomic concurrency booking, lock conflict, and
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
             movieId: movieRes.body._id,
-            theaterName: 'Screen 1 • IMAX',
+            theatreId: theatreRes.body._id,
             format: 'IMAX',
             startTime: new Date(Date.now() + 86400000).toISOString(),
-            price: 18
+            price: 400
         })
         .expect(201);
 
@@ -106,45 +120,58 @@ test('API Integration: Auth RBAC, atomic concurrency booking, lock conflict, and
             .set('Authorization', `Bearer ${guestToken}`)
             .send({ showtimeId, selectedSeats: ['A1'], customerName: 'Guest', email: 'guest@test.local' })
     ]);
-
-    const statuses = [r1.status, r2.status].sort();
-    assert.deepEqual(statuses, [201, 409], 'Exactly one concurrent request must succeed and one must fail with 409');
+    assert.deepEqual([r1.status, r2.status].sort(), [201, 409]);
 
     // 5. Real-time seat lock conflict test
     lockManager.lockSeat(showtimeId, 'E4', 'other-holder', 'sock-other');
     const lockConflict = await request(app)
-        .post('/api/tickets')
+        .post('/api/payments/create-order')
         .set('Authorization', `Bearer ${guestToken}`)
         .send({
             showtimeId,
             selectedSeats: ['E4'],
-            customerName: 'Guest',
-            email: 'guest@test.local',
             holderId: 'guest-holder'
         })
         .expect(409);
     assert.match(lockConflict.body.error, /held by another/i);
 
-    // 6. VIP pricing + cancellation releases seat
-    const vipBooking = await request(app)
-        .post('/api/tickets')
+    // 6. Payment Order + Verification + VIP INR calculation + Cancellation Refund
+    const orderRes = await request(app)
+        .post('/api/payments/create-order')
         .set('Authorization', `Bearer ${guestToken}`)
         .send({
             showtimeId,
-            selectedSeats: ['E1'],
-            customerName: 'Guest',
+            selectedSeats: ['E1']
+        })
+        .expect(201);
+
+    // VIP seat E1 = 400 * 1.5 = 600 + Convenience Fee 30 + GST (18% of 30 = 5.4) = 635.4
+    assert.equal(orderRes.body.amount, 635.4);
+    assert.equal(orderRes.body.currency, 'INR');
+
+    const verifyRes = await request(app)
+        .post('/api/payments/verify')
+        .set('Authorization', `Bearer ${guestToken}`)
+        .send({
+            orderId: orderRes.body.orderId,
+            method: 'upi',
+            customerName: 'Guest User',
             email: 'guest@test.local'
         })
         .expect(201);
 
-    // 18 * 1.35 = 24.30
-    assert.equal(vipBooking.body.totalPaid, 24.3);
+    assert.equal(verifyRes.body.ticket.totalPaid, 635.4);
+    assert.equal(verifyRes.body.payment.status, 'paid');
 
     const cancelRes = await request(app)
-        .patch(`/api/tickets/${vipBooking.body._id}/cancel`)
+        .patch(`/api/tickets/${verifyRes.body.ticket._id}/cancel`)
         .set('Authorization', `Bearer ${guestToken}`)
         .expect(200);
     assert.equal(cancelRes.body.status, 'cancelled');
+
+    const refundedPayment = await Payment.findById(verifyRes.body.payment._id).lean();
+    assert.equal(refundedPayment.status, 'refunded');
+    assert.ok(refundedPayment.refundId);
 
     const refreshedShowtime = await request(app).get(`/api/showtimes/${showtimeId}`).expect(200);
     assert.equal(refreshedShowtime.body.bookedSeats.includes('E1'), false);

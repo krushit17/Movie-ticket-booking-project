@@ -1,11 +1,12 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Clock, Globe, Ticket, Calendar } from 'lucide-react';
+import { Clock, Globe, Ticket, Building2 } from 'lucide-react';
 
 export default function MovieCard({ movie }) {
     const hasShowtimes = movie.showtimesCount > 0;
     const seatsLeft = movie.availableSeatsTotal ?? 0;
     const isSoldOut = hasShowtimes && seatsLeft === 0;
+    const startingPrice = movie.minPrice ?? movie.price;
 
     return (
         <article className="group flex flex-col overflow-hidden rounded-2xl border border-slate-800/90 bg-slate-900/70 transition-all duration-300 hover:-translate-y-1 hover:border-emerald-500/40 hover:shadow-2xl hover:shadow-emerald-950/40">
@@ -29,7 +30,7 @@ export default function MovieCard({ movie }) {
 
                 {movie.featured && (
                     <span className="absolute right-3 top-3 rounded-full bg-amber-500/90 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-slate-950 shadow">
-                        Featured
+                        Trending
                     </span>
                 )}
 
@@ -55,9 +56,9 @@ export default function MovieCard({ movie }) {
 
                 <div className="mt-4 flex items-center justify-between border-t border-slate-800/80 pt-4">
                     <div>
-                        <span className="text-xs text-slate-400 block">From</span>
+                        <span className="text-xs text-slate-400 block">Tickets from</span>
                         <span className="text-xl font-extrabold text-emerald-400">
-                            ${Number(movie.price).toFixed(2)}
+                            ₹{Number(startingPrice).toFixed(0)}
                         </span>
                     </div>
 
@@ -67,16 +68,16 @@ export default function MovieCard({ movie }) {
                                 className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${
                                     isSoldOut
                                         ? 'bg-rose-500/15 text-rose-400 border border-rose-500/30'
-                                        : seatsLeft <= 12
-                                            ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
-                                            : 'bg-emerald-500/10 text-emerald-300 border border-emerald-500/20'
+                                        : 'bg-emerald-500/10 text-emerald-300 border border-emerald-500/20'
                                 }`}
                             >
-                                <Calendar className="h-3 w-3" />
-                                {isSoldOut ? 'Sold Out' : `${movie.showtimesCount} shows • ${seatsLeft} seats`}
+                                <Building2 className="h-3 w-3" />
+                                {isSoldOut
+                                    ? 'Sold Out'
+                                    : `${movie.theatresCount} ${movie.theatresCount === 1 ? 'Theatre' : 'Theatres'} • ${movie.showtimesCount} Shows`}
                             </span>
                         ) : (
-                            <span className="text-xs text-slate-500">No showtimes yet</span>
+                            <span className="text-xs text-slate-500">No shows in this city</span>
                         )}
                     </div>
                 </div>
@@ -90,7 +91,7 @@ export default function MovieCard({ movie }) {
                     }`}
                 >
                     <Ticket className="h-4 w-4" />
-                    <span>{isSoldOut ? 'View Showtimes' : 'Book Seats'}</span>
+                    <span>{hasShowtimes ? 'Book Tickets' : 'Check Other Cities'}</span>
                 </Link>
             </div>
         </article>

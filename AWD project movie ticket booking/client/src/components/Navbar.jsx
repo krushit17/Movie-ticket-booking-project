@@ -1,10 +1,12 @@
 import React from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Film, Ticket, ShieldCheck, LogOut, LogIn, User } from 'lucide-react';
+import { Film, Ticket, ShieldCheck, LogOut, LogIn, User, MapPin } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useCity } from '../context/CityContext';
 
 export default function Navbar() {
     const { user, logout, isAdmin } = useAuth();
+    const { city, setCity, cities } = useCity();
     const location = useLocation();
     const navigate = useNavigate();
 
@@ -17,37 +19,57 @@ export default function Navbar() {
 
     return (
         <header className="sticky top-0 z-40 border-b border-slate-800/80 bg-slate-950/85 backdrop-blur-md">
-            <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6 lg:px-8">
-                <Link to="/" className="flex items-center gap-2.5 group">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-400 to-teal-600 text-slate-950 shadow-lg shadow-emerald-500/20 transition-transform group-hover:scale-105">
-                        <Film className="h-5 w-5" />
+            <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6 lg:px-8">
+                <div className="flex items-center gap-4">
+                    <Link to="/" className="flex items-center gap-2.5 group">
+                        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-400 to-teal-600 text-slate-950 shadow-lg shadow-emerald-500/20 transition-transform group-hover:scale-105">
+                            <Film className="h-5 w-5" />
+                        </div>
+                        <div>
+                            <span className="text-lg font-extrabold tracking-tight text-white">KRUZX</span>
+                            <span className="ml-1.5 text-xs font-semibold uppercase tracking-widest text-emerald-400">Show</span>
+                        </div>
+                    </Link>
+
+                    {/* City Selector */}
+                    <div className="flex items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-900/90 px-2.5 py-1.5 text-xs">
+                        <MapPin className="h-3.5 w-3.5 text-emerald-400" />
+                        <select
+                            value={city}
+                            onChange={(e) => setCity(e.target.value)}
+                            aria-label="Select City"
+                            className="bg-transparent font-semibold text-slate-200 focus:outline-none cursor-pointer"
+                        >
+                            {cities.map((c) => (
+                                <option key={c} value={c} className="bg-slate-900 text-slate-100">
+                                    {c}
+                                </option>
+                            ))}
+                            <option value="All" className="bg-slate-900 text-slate-100">
+                                All Cities
+                            </option>
+                        </select>
                     </div>
-                    <div>
-                        <span className="text-lg font-extrabold tracking-tight text-white">KRUZX</span>
-                        <span className="ml-1.5 text-xs font-semibold uppercase tracking-widest text-emerald-400">Cinema</span>
-                    </div>
-                </Link>
+                </div>
 
                 <nav className="flex items-center gap-2 sm:gap-3">
                     <Link
                         to="/"
-                        className={`rounded-lg px-3 py-2 text-sm font-medium transition ${
-                            isActive('/')
-                                ? 'bg-emerald-500/15 text-emerald-400'
-                                : 'text-slate-300 hover:bg-slate-800/70 hover:text-white'
-                        }`}
+                        className={`rounded-lg px-3 py-2 text-sm font-medium transition ${isActive('/')
+                            ? 'bg-emerald-500/15 text-emerald-400'
+                            : 'text-slate-300 hover:bg-slate-800/70 hover:text-white'
+                            }`}
                     >
-                        Now Showing
+                        Movies
                     </Link>
 
                     {user && (
                         <Link
                             to="/tickets"
-                            className={`flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition ${
-                                isActive('/tickets')
-                                    ? 'bg-emerald-500/15 text-emerald-400'
-                                    : 'text-slate-300 hover:bg-slate-800/70 hover:text-white'
-                            }`}
+                            className={`flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition ${isActive('/tickets')
+                                ? 'bg-emerald-500/15 text-emerald-400'
+                                : 'text-slate-300 hover:bg-slate-800/70 hover:text-white'
+                                }`}
                         >
                             <Ticket className="h-4 w-4" />
                             <span>My Tickets</span>
@@ -57,14 +79,13 @@ export default function Navbar() {
                     {isAdmin && (
                         <Link
                             to="/admin"
-                            className={`flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition ${
-                                isActive('/admin')
-                                    ? 'bg-emerald-500/15 text-emerald-400'
-                                    : 'text-slate-300 hover:bg-slate-800/70 hover:text-white'
-                            }`}
+                            className={`flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition ${isActive('/admin')
+                                ? 'bg-emerald-500/15 text-emerald-400'
+                                : 'text-slate-300 hover:bg-slate-800/70 hover:text-white'
+                                }`}
                         >
                             <ShieldCheck className="h-4 w-4" />
-                            <span>Admin</span>
+                            <span>Admin DB</span>
                         </Link>
                     )}
 

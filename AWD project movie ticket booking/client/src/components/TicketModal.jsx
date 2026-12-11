@@ -1,6 +1,6 @@
 import React from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import { X, Printer, MapPin, Calendar, Armchair } from 'lucide-react';
+import { X, Printer, MapPin, Calendar, Armchair, CreditCard } from 'lucide-react';
 
 export default function TicketModal({ ticket, onClose }) {
     if (!ticket) return null;
@@ -8,6 +8,8 @@ export default function TicketModal({ ticket, onClose }) {
     const qrPayload = JSON.stringify({
         code: ticket.bookingCode,
         movie: ticket.movieTitle,
+        theatre: ticket.theatreName,
+        city: ticket.city,
         seats: ticket.selectedSeats,
         showtime: ticket.showtimeDate
     });
@@ -18,20 +20,22 @@ export default function TicketModal({ ticket, onClose }) {
                 <button
                     onClick={onClose}
                     aria-label="Close e-ticket"
-                    className="absolute right-3 top-3 rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white cursor-pointer"
+                    className="absolute right-3 top-3 rounded-lg p-1.5 text-slate-950/70 hover:bg-black/10 hover:text-slate-950 cursor-pointer"
                 >
                     <X className="h-5 w-5" />
                 </button>
 
                 <div className="bg-gradient-to-r from-emerald-500 to-teal-500 px-6 py-5 text-slate-950">
-                    <p className="text-xs font-bold uppercase tracking-widest opacity-80">Kruzx Cinema E-Ticket</p>
+                    <p className="text-xs font-bold uppercase tracking-widest opacity-80">Kruzx Show M-Ticket</p>
                     <h3 className="mt-1 text-xl font-extrabold">{ticket.movieTitle}</h3>
-                    <p className="mt-0.5 font-mono text-xs font-bold">{ticket.bookingCode}</p>
+                    <p className="mt-0.5 text-xs font-bold opacity-85">
+                        {ticket.language} • {ticket.format} | {ticket.bookingCode}
+                    </p>
                 </div>
 
                 <div className="p-6">
                     <div className="flex flex-col items-center justify-center rounded-xl border border-slate-800 bg-white p-4">
-                        <QRCodeSVG value={qrPayload} size={156} level="M" />
+                        <QRCodeSVG value={qrPayload} size={150} level="M" />
                         <span className="mt-2 font-mono text-xs font-bold tracking-wider text-slate-700">
                             {ticket.bookingCode}
                         </span>
@@ -40,11 +44,13 @@ export default function TicketModal({ ticket, onClose }) {
                     <div className="mt-5 space-y-2.5 text-sm">
                         <div className="flex items-start gap-2.5 text-slate-300">
                             <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
-                            <span>{ticket.theaterName}</span>
+                            <span>
+                                {ticket.theatreName} ({ticket.city}) — {ticket.screenName}
+                            </span>
                         </div>
                         <div className="flex items-start gap-2.5 text-slate-300">
                             <Calendar className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
-                            <span>{new Date(ticket.showtimeDate).toLocaleString()}</span>
+                            <span>{new Date(ticket.showtimeDate).toLocaleString('en-IN')}</span>
                         </div>
                         <div className="flex items-start gap-2.5 text-slate-300">
                             <Armchair className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
@@ -59,13 +65,21 @@ export default function TicketModal({ ticket, onClose }) {
                                 ))}
                             </div>
                         </div>
+                        {ticket.paymentGatewayId && (
+                            <div className="flex items-center gap-2.5 text-xs text-slate-400">
+                                <CreditCard className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                                <span className="font-mono">
+                                    Paid via {String(ticket.paymentMethod || 'UPI').toUpperCase()} • {ticket.paymentGatewayId}
+                                </span>
+                            </div>
+                        )}
                     </div>
 
                     <div className="mt-5 flex items-center justify-between border-t border-dashed border-slate-700 pt-4">
                         <div>
-                            <span className="text-xs text-slate-400 block">Total Paid</span>
+                            <span className="text-xs text-slate-400 block">Total Paid (incl. fees &amp; GST)</span>
                             <span className="text-lg font-extrabold text-emerald-400">
-                                ${Number(ticket.totalPaid).toFixed(2)}
+                                ₹{Number(ticket.totalPaid).toFixed(2)}
                             </span>
                         </div>
 

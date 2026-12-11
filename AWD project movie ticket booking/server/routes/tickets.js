@@ -1,14 +1,16 @@
 const express = require('express');
+const crypto = require('crypto');
 const Showtime = require('../models/Showtime');
 const Movie = require('../models/Movie');
 const Ticket = require('../models/Ticket');
+const Payment = require('../models/Payment');
 const { authMiddleware } = require('../middleware/auth');
 const { sendBookingEmail } = require('../services/emailService');
-const { isValidSeatId, getSeatTier, getSeatPrice, generateBookingCode } = require('../utils/seats');
+const { isValidSeatId, calculateOrderTotals, generateBookingCode } = require('../utils/seats');
 
 const router = express.Router();
 
-// Authenticated: book seats atomically for a specific showtime
+// Authenticated: direct booking endpoint (useful for API clients & tests)
 router.post('/', authMiddleware, async (req, res, next) => {
     try {
         const { showtimeId, selectedSeats, customerName, email, holderId } = req.body;
@@ -62,12 +64,7 @@ router.post('/', authMiddleware, async (req, res, next) => {
             });
         }
 
-        const seatBreakdown = normalizedSeats.map(seatId => ({
-            seatId,
-            tier: getSeatTier(seatId),
-            price: getSeatPrice(seatId, showtime.price, showtime.vipMultiplier)
-        }));
-        const totalPaid = Math.round(seatBreakdown.reduce((sum, s) => sum + s.price, 0) * 100) / 100;
+        const totals = calculateOrderTotals(normalizedSeats, showtime.price, showtime.vipMultiplier);
 
         let ticket;
         try {
@@ -79,17 +76,24 @@ router.post('/', authMiddleware, async (req, res, next) => {
                 movieId: movie._id,
                 movieTitle: movie.title,
                 moviePoster: movie.imageUrl,
+                theatreId: showtime.theatreId,
+                theatreName: showtime.theatreName,
+                city: showtime.city,
+                screenName: showtime.screenName,
+                format: showtime.format,
+                language: showtime.language,
                 showtimeId: showtime._id,
                 showtimeDate: showtime.startTime,
-                theaterName: `${showtime.theaterName} (${showtime.format})`,
                 selectedSeats: normalizedSeats,
-                seatBreakdown,
-                totalPaid,
+                seatBreakdown: totals.seatBreakdown,
+                baseAmount: totals.baseAmount,
+                convenienceFee: totals.convenienceFee,
+                gstAmount: totals.gstAmount,
+                totalPaid: totals.totalPaid,
                 status: 'confirmed',
                 bookingDate: new Date()
             });
         } catch (createErr) {
-            // Rollback seat reservation if ticket document creation fails
             await Showtime.findByIdAndUpdate(showtimeId, {
                 $pullAll: { bookedSeats: normalizedSeats }
             });
@@ -132,7 +136,7 @@ router.get('/', authMiddleware, async (req, res, next) => {
     }
 });
 
-// Authenticated: cancel own booking (or admin) and atomically release seats
+// Authenticated: cancel booking, release seats atomically, and mark payment refunded
 router.patch('/:id/cancel', authMiddleware, async (req, res, next) => {
     try {
         const existing = await Ticket.findById(req.params.id);
@@ -150,6 +154,15 @@ router.patch('/:id/cancel', authMiddleware, async (req, res, next) => {
 
         if (!updatedTicket) {
             return res.status(400).json({ error: 'Ticket is already cancelled.' });
+        }
+
+        if (updatedTicket.paymentRef) {
+            await Payment.findByIdAndUpdate(updatedTicket.paymentRef, {
+                $set: {
+                    status: 'refunded',
+                    refundId: `rfnd_${crypto.randomBytes(5).toString('hex')}`
+                }
+            });
         }
 
         const updatedShowtime = await Showtime.findByIdAndUpdate(

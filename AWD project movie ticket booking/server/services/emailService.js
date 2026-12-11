@@ -30,19 +30,23 @@ async function sendBookingEmail(to, ticket) {
             <div style="font-family: Arial, sans-serif; max-width: 520px; margin: auto; background: #0f172a; color: #f8fafc; padding: 28px; border-radius: 14px; border: 1px solid #1e293b;">
                 <h2 style="color: #10b981; margin-top: 0;">Booking Confirmed</h2>
                 <p>Hi <strong>${ticket.customerName}</strong>,</p>
-                <p>Your seats are locked in for <strong>${ticket.movieTitle}</strong>.</p>
+                <p>Your seats are confirmed for <strong>${ticket.movieTitle}</strong>.</p>
                 <table style="width:100%; margin: 18px 0; border-collapse: collapse;">
                     <tr style="border-bottom: 1px solid #1e293b;">
                         <td style="padding: 8px 0; color: #94a3b8;">Booking Code</td>
                         <td style="padding: 8px 0; font-weight: bold; color: #10b981;">${ticket.bookingCode}</td>
                     </tr>
                     <tr style="border-bottom: 1px solid #1e293b;">
-                        <td style="padding: 8px 0; color: #94a3b8;">Theater</td>
-                        <td style="padding: 8px 0;">${ticket.theaterName}</td>
+                        <td style="padding: 8px 0; color: #94a3b8;">Theatre</td>
+                        <td style="padding: 8px 0;">${ticket.theatreName} (${ticket.city})</td>
+                    </tr>
+                    <tr style="border-bottom: 1px solid #1e293b;">
+                        <td style="padding: 8px 0; color: #94a3b8;">Screen &amp; Format</td>
+                        <td style="padding: 8px 0;">${ticket.screenName} • ${ticket.format}</td>
                     </tr>
                     <tr style="border-bottom: 1px solid #1e293b;">
                         <td style="padding: 8px 0; color: #94a3b8;">Showtime</td>
-                        <td style="padding: 8px 0;">${new Date(ticket.showtimeDate).toLocaleString()}</td>
+                        <td style="padding: 8px 0;">${new Date(ticket.showtimeDate).toLocaleString('en-IN')}</td>
                     </tr>
                     <tr style="border-bottom: 1px solid #1e293b;">
                         <td style="padding: 8px 0; color: #94a3b8;">Seats</td>
@@ -50,10 +54,10 @@ async function sendBookingEmail(to, ticket) {
                     </tr>
                     <tr>
                         <td style="padding: 8px 0; color: #94a3b8;">Total Paid</td>
-                        <td style="padding: 8px 0; font-weight: bold; color: #10b981;">$${Number(ticket.totalPaid).toFixed(2)}</td>
+                        <td style="padding: 8px 0; font-weight: bold; color: #10b981;">₹${Number(ticket.totalPaid).toFixed(2)}</td>
                     </tr>
                 </table>
-                <p style="color: #94a3b8; font-size: 13px;">Show your QR pass at the theater entrance.</p>
+                <p style="color: #94a3b8; font-size: 13px;">Show your QR M-Ticket at the cinema entrance.</p>
             </div>
         `
     };

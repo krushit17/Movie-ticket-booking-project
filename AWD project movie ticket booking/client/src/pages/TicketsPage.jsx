@@ -30,7 +30,7 @@ export default function TicketsPage() {
     }, []);
 
     const handleCancel = async (ticketId) => {
-        if (!window.confirm('Cancel this booking and release your seats?')) return;
+        if (!window.confirm('Cancel this booking, release seats, and initiate refund?')) return;
         try {
             const updated = await api.cancelTicket(ticketId);
             setTickets((prev) => prev.map((t) => (t._id === ticketId ? updated : t)));
@@ -43,14 +43,14 @@ export default function TicketsPage() {
         <div className="mx-auto max-w-4xl space-y-6">
             <div className="flex items-center justify-between">
                 <div>
-                    <h1 className="text-2xl font-extrabold text-white">My Bookings</h1>
-                    <p className="text-sm text-slate-400">Access your QR e-tickets or cancel upcoming reservations.</p>
+                    <h1 className="text-2xl font-extrabold text-white">My M-Tickets</h1>
+                    <p className="text-sm text-slate-400">Scan your QR pass at the cinema or manage refunds.</p>
                 </div>
                 <Link
                     to="/"
                     className="rounded-xl bg-emerald-500/15 px-4 py-2 text-xs font-bold text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/25"
                 >
-                    Browse Movies
+                    Book More Movies
                 </Link>
             </div>
 
@@ -70,12 +70,12 @@ export default function TicketsPage() {
                 <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-12 text-center">
                     <Ticket className="mx-auto h-10 w-10 text-slate-500" />
                     <p className="mt-3 text-base font-semibold text-slate-200">No bookings yet</p>
-                    <p className="mt-1 text-sm text-slate-400">Pick a movie and reserve your seats in real time.</p>
+                    <p className="mt-1 text-sm text-slate-400">Pick a movie and theatre to reserve seats.</p>
                     <Link
                         to="/"
                         className="mt-5 inline-block rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-bold text-slate-950 hover:bg-emerald-400"
                     >
-                        Explore Now Showing
+                        Explore Movies
                     </Link>
                 </div>
             ) : (
@@ -103,20 +103,30 @@ export default function TicketsPage() {
                                                     : 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
                                             }`}
                                         >
-                                            {t.status}
+                                            {isCancelled ? 'Cancelled & Refunded' : 'Confirmed'}
                                         </span>
+                                        {t.paymentMethod && (
+                                            <span className="rounded bg-slate-800 px-2 py-0.5 text-[10px] font-semibold uppercase text-slate-300">
+                                                {t.paymentMethod}
+                                            </span>
+                                        )}
                                     </div>
 
-                                    <h3 className="text-lg font-bold text-white">{t.movieTitle}</h3>
+                                    <h3 className="text-lg font-bold text-white">
+                                        {t.movieTitle}{' '}
+                                        <span className="text-xs font-normal text-slate-400">
+                                            ({t.format} • {t.language})
+                                        </span>
+                                    </h3>
 
                                     <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-slate-400">
                                         <span className="flex items-center gap-1">
                                             <MapPin className="h-3.5 w-3.5 text-emerald-400" />
-                                            {t.theaterName}
+                                            {t.theatreName} ({t.city}) — {t.screenName}
                                         </span>
                                         <span className="flex items-center gap-1">
                                             <Calendar className="h-3.5 w-3.5 text-emerald-400" />
-                                            {new Date(t.showtimeDate).toLocaleString()}
+                                            {new Date(t.showtimeDate).toLocaleString('en-IN')}
                                         </span>
                                     </div>
 
@@ -137,7 +147,7 @@ export default function TicketsPage() {
                                     <div className="text-right">
                                         <span className="text-xs text-slate-400 block">Total Paid</span>
                                         <span className="text-xl font-extrabold text-emerald-400">
-                                            ${Number(t.totalPaid).toFixed(2)}
+                                            ₹{Number(t.totalPaid).toFixed(2)}
                                         </span>
                                     </div>
 
@@ -148,7 +158,7 @@ export default function TicketsPage() {
                                                 className="flex items-center gap-1.5 rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-bold text-slate-950 hover:bg-emerald-400 cursor-pointer"
                                             >
                                                 <QrCode className="h-4 w-4" />
-                                                <span>QR Pass</span>
+                                                <span>M-Ticket QR</span>
                                             </button>
                                             <button
                                                 onClick={() => handleCancel(t._id)}

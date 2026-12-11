@@ -1,7 +1,7 @@
 {
   "name": "kruzx-cinema-booking",
-  "version": "2.0.0",
-  "description": "Full-stack movie ticket booking platform with real-time Socket.IO seat locking, atomic MongoDB reservations, JWT RBAC, and React + Tailwind UI",
+  "version": "3.0.0",
+  "description": "BookMyShow-style multi-city, multi-theatre movie ticket booking platform with Socket.IO seat locking, atomic MongoDB reservations, INR pricing, and Razorpay payment gateway",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
@@ -14,11 +14,12 @@
   },
   "keywords": [
     "movie-booking",
+    "bookmyshow-clone",
+    "razorpay",
     "mern",
     "socketio",
     "real-time",
     "react",
-    "express",
     "mongodb"
   ],
   "license": "MIT",
@@ -33,6 +34,7 @@
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.3.1",
     "nodemailer": "^8.0.4",
+    "razorpay": "^2.9.6",
     "socket.io": "^4.8.1"
   },
   "devDependencies": {

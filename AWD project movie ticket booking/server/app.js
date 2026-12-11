@@ -8,7 +8,9 @@ const rateLimit = require('express-rate-limit');
 const SeatLockManager = require('./services/seatLockManager');
 const authRoutes = require('./routes/auth');
 const movieRoutes = require('./routes/movies');
+const theatreRoutes = require('./routes/theatres');
 const showtimeRoutes = require('./routes/showtimes');
+const paymentRoutes = require('./routes/payments');
 const ticketRoutes = require('./routes/tickets');
 const adminRoutes = require('./routes/admin');
 
@@ -38,22 +40,22 @@ function createApp({ seatLockManager } = {}) {
     });
 
     app.get('/api/health', (req, res) => {
-        res.json({ status: 'ok', service: 'kruzx-cinema-api' });
+        res.json({ status: 'ok', service: 'kruzx-cinema-api', currency: 'INR' });
     });
 
     app.use('/api/auth', authLimiter, authRoutes);
     app.use('/api/movies', movieRoutes);
+    app.use('/api/theatres', theatreRoutes);
     app.use('/api/showtimes', showtimeRoutes);
+    app.use('/api/payments', paymentRoutes);
     app.use('/api/tickets', ticketRoutes);
     app.use('/api/admin', adminRoutes);
 
-    // Serve static images from legacy public/images if present
     const legacyImagesDir = path.join(__dirname, '..', 'public', 'images');
     if (fs.existsSync(legacyImagesDir)) {
         app.use('/images', express.static(legacyImagesDir));
     }
 
-    // Serve built React SPA in production
     const clientDistDir = path.join(__dirname, '..', 'client', 'dist');
     if (fs.existsSync(clientDistDir)) {
         app.use(express.static(clientDistDir));
@@ -62,7 +64,6 @@ function createApp({ seatLockManager } = {}) {
         });
     }
 
-    // Centralized error handler
     app.use((err, req, res, _next) => {
         if (err.name === 'CastError') {
             return res.status(400).json({ error: 'Invalid resource ID format.' });

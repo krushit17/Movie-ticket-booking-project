@@ -1,14 +1,18 @@
 const express = require('express');
 const Movie = require('../models/Movie');
+const Theatre = require('../models/Theatre');
 const Showtime = require('../models/Showtime');
 const { authMiddleware, adminMiddleware } = require('../middleware/auth');
 
 const router = express.Router();
 
-// Public: get single showtime with live locks
+// Public: get single showtime with live locks and theatre details
 router.get('/:id', async (req, res, next) => {
     try {
-        const showtime = await Showtime.findById(req.params.id).populate('movieId').lean();
+        const showtime = await Showtime.findById(req.params.id)
+            .populate('movieId')
+            .populate('theatreId')
+            .lean();
         if (!showtime) return res.status(404).json({ error: 'Showtime not found.' });
 
         const seatLockManager = req.app.get('seatLockManager');
@@ -23,24 +27,32 @@ router.get('/:id', async (req, res, next) => {
     }
 });
 
-// Admin: add showtime to a movie
+// Admin: add showtime to a movie + theatre
 router.post('/', authMiddleware, adminMiddleware, async (req, res, next) => {
     try {
-        const { movieId, theaterName, format, startTime, price, vipMultiplier } = req.body;
-        if (!movieId || !startTime) {
-            return res.status(400).json({ error: 'movieId and startTime are required.' });
+        const { movieId, theatreId, screenName, format, language, startTime, price, vipMultiplier } = req.body;
+        if (!movieId || !theatreId || !startTime) {
+            return res.status(400).json({ error: 'movieId, theatreId, and startTime are required.' });
         }
 
-        const movie = await Movie.findById(movieId);
+        const [movie, theatre] = await Promise.all([
+            Movie.findById(movieId),
+            Theatre.findById(theatreId)
+        ]);
         if (!movie) return res.status(404).json({ error: 'Movie not found.' });
+        if (!theatre) return res.status(404).json({ error: 'Theatre not found.' });
 
         const showtime = await Showtime.create({
             movieId: movie._id,
-            theaterName: theaterName || 'Screen 1 • Dolby Atmos',
+            theatreId: theatre._id,
+            theatreName: theatre.name,
+            city: theatre.city,
+            screenName: screenName || theatre.screens?.[0]?.name || 'Screen 1 • Dolby Atmos',
             format: format || '2D',
+            language: language || movie.language || 'English',
             startTime: new Date(startTime),
             price: price !== undefined ? Number(price) : movie.price,
-            vipMultiplier: vipMultiplier !== undefined ? Number(vipMultiplier) : 1.35,
+            vipMultiplier: vipMultiplier !== undefined ? Number(vipMultiplier) : 1.5,
             totalSeats: 48,
             bookedSeats: []
         });

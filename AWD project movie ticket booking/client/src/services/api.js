@@ -54,20 +54,37 @@ async function request(path, options = {}) {
 export const api = {
     login: (payload) => request('/api/auth/login', { method: 'POST', body: JSON.stringify(payload) }),
     register: (payload) => request('/api/auth/register', { method: 'POST', body: JSON.stringify(payload) }),
+
     getMovies: (params = {}) => {
         const qs = new URLSearchParams();
         if (params.search) qs.set('search', params.search);
         if (params.genre && params.genre !== 'All') qs.set('genre', params.genre);
+        if (params.city && params.city !== 'All') qs.set('city', params.city);
         const query = qs.toString();
         return request(`/api/movies${query ? `?${query}` : ''}`);
     },
-    getMovieById: (id) => request(`/api/movies/${id}`),
+    getMovieById: (id, city) => {
+        const qs = city && city !== 'All' ? `?city=${encodeURIComponent(city)}` : '';
+        return request(`/api/movies/${id}${qs}`);
+    },
     createMovie: (payload) => request('/api/movies', { method: 'POST', body: JSON.stringify(payload) }),
     updateMovie: (id, payload) => request(`/api/movies/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
     deleteMovie: (id) => request(`/api/movies/${id}`, { method: 'DELETE' }),
+
+    getTheatres: (city) => {
+        const qs = city && city !== 'All' ? `?city=${encodeURIComponent(city)}` : '';
+        return request(`/api/theatres${qs}`);
+    },
+    createTheatre: (payload) => request('/api/theatres', { method: 'POST', body: JSON.stringify(payload) }),
+    deleteTheatre: (id) => request(`/api/theatres/${id}`, { method: 'DELETE' }),
+
     getShowtime: (id) => request(`/api/showtimes/${id}`),
     createShowtime: (payload) => request('/api/showtimes', { method: 'POST', body: JSON.stringify(payload) }),
     deleteShowtime: (id) => request(`/api/showtimes/${id}`, { method: 'DELETE' }),
+
+    createPaymentOrder: (payload) => request('/api/payments/create-order', { method: 'POST', body: JSON.stringify(payload) }),
+    verifyPayment: (payload) => request('/api/payments/verify', { method: 'POST', body: JSON.stringify(payload) }),
+
     bookTickets: (payload) => request('/api/tickets', { method: 'POST', body: JSON.stringify(payload) }),
     getMyTickets: () => request('/api/tickets'),
     cancelTicket: (id) => request(`/api/tickets/${id}/cancel`, { method: 'PATCH' }),
