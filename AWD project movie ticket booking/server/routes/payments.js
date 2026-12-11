@@ -8,6 +8,7 @@ const Movie = require('../models/Movie');
 const Ticket = require('../models/Ticket');
 const { authMiddleware } = require('../middleware/auth');
 const { sendBookingEmail } = require('../services/emailService');
+const { sendWhatsAppConfirmation, buildWhatsAppShareUrl } = require('../services/whatsappService');
 const { isValidSeatId, calculateOrderTotals, generateBookingCode } = require('../utils/seats');
 
 const router = express.Router();
@@ -123,6 +124,7 @@ router.post('/verify', authMiddleware, async (req, res, next) => {
             method,
             customerName,
             email,
+            phone,
             holderId
         } = req.body;
 
@@ -217,6 +219,7 @@ router.post('/verify', authMiddleware, async (req, res, next) => {
                 userId: req.user._id,
                 customerName: (customerName && String(customerName).trim()) || req.user.name || req.user.email,
                 email: (email && String(email).trim().toLowerCase()) || req.user.email,
+                phone: phone ? String(phone).trim() : '',
                 movieId: movie._id,
                 movieTitle: movie.title,
                 moviePoster: movie.imageUrl,
@@ -269,9 +272,20 @@ router.post('/verify', authMiddleware, async (req, res, next) => {
             });
         }
 
-        sendBookingEmail(ticket.email, ticket);
+        const [emailResult, whatsappResult] = await Promise.all([
+            sendBookingEmail(ticket.email, ticket),
+            sendWhatsAppConfirmation(ticket.phone, ticket)
+        ]);
 
-        return res.status(201).json({ ticket, payment });
+        return res.status(201).json({
+            ticket,
+            payment,
+            notifications: {
+                email: emailResult,
+                whatsapp: whatsappResult,
+                whatsappShareUrl: buildWhatsAppShareUrl(ticket, ticket.phone)
+            }
+        });
     } catch (err) {
         return next(err);
     }

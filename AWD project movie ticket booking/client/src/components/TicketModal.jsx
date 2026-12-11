@@ -1,8 +1,10 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import { X, Printer, MapPin, Calendar, Armchair, CreditCard } from 'lucide-react';
+import { X, Download, MapPin, Calendar, Armchair, CreditCard, MessageCircle } from 'lucide-react';
+import { api } from '../services/api';
 
 export default function TicketModal({ ticket, onClose }) {
+    const [downloading, setDownloading] = useState(false);
     if (!ticket) return null;
 
     const qrPayload = JSON.stringify({
@@ -13,6 +15,17 @@ export default function TicketModal({ ticket, onClose }) {
         seats: ticket.selectedSeats,
         showtime: ticket.showtimeDate
     });
+
+    const handleDownloadPdf = async () => {
+        setDownloading(true);
+        try {
+            await api.downloadTicketPdf(ticket._id, ticket.bookingCode);
+        } catch (err) {
+            alert(err.message);
+        } finally {
+            setDownloading(false);
+        }
+    };
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm">
@@ -75,21 +88,35 @@ export default function TicketModal({ ticket, onClose }) {
                         )}
                     </div>
 
-                    <div className="mt-5 flex items-center justify-between border-t border-dashed border-slate-700 pt-4">
+                    <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-dashed border-slate-700 pt-4">
                         <div>
-                            <span className="text-xs text-slate-400 block">Total Paid (incl. fees &amp; GST)</span>
+                            <span className="text-xs text-slate-400 block">Total Paid</span>
                             <span className="text-lg font-extrabold text-emerald-400">
                                 ₹{Number(ticket.totalPaid).toFixed(2)}
                             </span>
                         </div>
 
-                        <button
-                            onClick={() => window.print()}
-                            className="flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-700 cursor-pointer"
-                        >
-                            <Printer className="h-4 w-4" />
-                            <span>Print Pass</span>
-                        </button>
+                        <div className="flex items-center gap-2">
+                            {ticket.whatsappShareUrl && (
+                                <a
+                                    href={ticket.whatsappShareUrl}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="flex items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/20"
+                                >
+                                    <MessageCircle className="h-4 w-4" />
+                                    <span>WhatsApp</span>
+                                </a>
+                            )}
+                            <button
+                                onClick={handleDownloadPdf}
+                                disabled={downloading}
+                                className="flex items-center gap-1.5 rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-bold text-slate-950 hover:bg-emerald-400 disabled:opacity-50 cursor-pointer"
+                            >
+                                <Download className="h-4 w-4" />
+                                <span>{downloading ? 'Generating...' : 'Download PDF'}</span>
+                            </button>
+                        </div>
                     </div>
                 </div>
             </div>

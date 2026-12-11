@@ -88,5 +88,23 @@ export const api = {
     bookTickets: (payload) => request('/api/tickets', { method: 'POST', body: JSON.stringify(payload) }),
     getMyTickets: () => request('/api/tickets'),
     cancelTicket: (id) => request(`/api/tickets/${id}/cancel`, { method: 'PATCH' }),
+    downloadTicketPdf: async (id, bookingCode) => {
+        const user = getStoredUser();
+        const res = await fetch(`/api/tickets/${id}/pdf`, {
+            headers: user?.token ? { Authorization: `Bearer ${user.token}` } : {}
+        });
+        if (!res.ok) {
+            throw new Error('Failed to generate ticket PDF.');
+        }
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `${bookingCode || 'ticket'}.pdf`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+    },
     getAdminAnalytics: () => request('/api/admin/analytics')
 };

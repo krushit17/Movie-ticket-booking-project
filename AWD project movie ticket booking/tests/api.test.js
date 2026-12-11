@@ -162,6 +162,15 @@ test('API Integration: Multi-theatre, Razorpay INR order/verify, atomic concurre
 
     assert.equal(verifyRes.body.ticket.totalPaid, 635.4);
     assert.equal(verifyRes.body.payment.status, 'paid');
+    assert.match(verifyRes.body.notifications.whatsappShareUrl, /^https:\/\/wa\.me\//);
+
+    // 7. Download PDF M-Ticket and verify PDF signature
+    const pdfRes = await request(app)
+        .get(`/api/tickets/${verifyRes.body.ticket._id}/pdf`)
+        .set('Authorization', `Bearer ${guestToken}`)
+        .expect(200);
+    assert.match(pdfRes.headers['content-type'], /application\/pdf/);
+    assert.equal(pdfRes.body.subarray(0, 4).toString(), '%PDF');
 
     const cancelRes = await request(app)
         .patch(`/api/tickets/${verifyRes.body.ticket._id}/cancel`)

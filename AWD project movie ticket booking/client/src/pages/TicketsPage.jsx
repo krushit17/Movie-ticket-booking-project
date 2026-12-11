@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { QrCode, XCircle, Calendar, MapPin, Ticket } from 'lucide-react';
+import { QrCode, XCircle, Calendar, MapPin, Ticket, Download, MessageCircle, CheckCircle2 } from 'lucide-react';
 import { api } from '../services/api';
 import TicketModal from '../components/TicketModal';
 
@@ -9,7 +9,9 @@ export default function TicketsPage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [activeTicket, setActiveTicket] = useState(null);
+    const [downloadingId, setDownloadingId] = useState(null);
     const location = useLocation();
+    const notifications = location.state?.notifications;
 
     const loadTickets = () => {
         setLoading(true);
@@ -29,11 +31,22 @@ export default function TicketsPage() {
         loadTickets();
     }, []);
 
+    const handleDownloadPdf = async (t) => {
+        setDownloadingId(t._id);
+        try {
+            await api.downloadTicketPdf(t._id, t.bookingCode);
+        } catch (err) {
+            alert(err.message);
+        } finally {
+            setDownloadingId(null);
+        }
+    };
+
     const handleCancel = async (ticketId) => {
         if (!window.confirm('Cancel this booking, release seats, and initiate refund?')) return;
         try {
             const updated = await api.cancelTicket(ticketId);
-            setTickets((prev) => prev.map((t) => (t._id === ticketId ? updated : t)));
+            setTickets((prev) => prev.map((t) => (t._id === ticketId ? { ...t, ...updated } : t)));
         } catch (err) {
             alert(err.message);
         }
@@ -44,7 +57,9 @@ export default function TicketsPage() {
             <div className="flex items-center justify-between">
                 <div>
                     <h1 className="text-2xl font-extrabold text-white">My M-Tickets</h1>
-                    <p className="text-sm text-slate-400">Scan your QR pass at the cinema or manage refunds.</p>
+                    <p className="text-sm text-slate-400">
+                        Download your PDF ticket, share confirmation on WhatsApp, or manage refunds.
+                    </p>
                 </div>
                 <Link
                     to="/"
@@ -53,6 +68,30 @@ export default function TicketsPage() {
                     Book More Movies
                 </Link>
             </div>
+
+            {notifications && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-xs text-emerald-200">
+                    <div className="flex items-center gap-2">
+                        <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
+                        <span>
+                            Booking confirmed!{' '}
+                            {notifications.email?.sent
+                                ? 'Confirmation email with PDF ticket sent to your Gmail.'
+                                : 'Download your PDF M-Ticket or send confirmation to WhatsApp below.'}
+                        </span>
+                    </div>
+                    {notifications.whatsappShareUrl && (
+                        <a
+                            href={notifications.whatsappShareUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-1.5 font-bold text-slate-950 hover:bg-emerald-400"
+                        >
+                            <MessageCircle className="h-3.5 w-3.5" /> Send to WhatsApp
+                        </a>
+                    )}
+                </div>
+            )}
 
             {error && (
                 <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-300">
@@ -85,11 +124,10 @@ export default function TicketsPage() {
                         return (
                             <div
                                 key={t._id}
-                                className={`flex flex-col justify-between gap-4 rounded-2xl border p-5 sm:flex-row sm:items-center ${
-                                    isCancelled
-                                        ? 'border-slate-800/70 bg-slate-900/40 opacity-75'
-                                        : 'border-slate-800 bg-slate-900/80'
-                                }`}
+                                className={`flex flex-col justify-between gap-4 rounded-2xl border p-5 sm:flex-row sm:items-center ${isCancelled
+                                    ? 'border-slate-800/70 bg-slate-900/40 opacity-75'
+                                    : 'border-slate-800 bg-slate-900/80'
+                                    }`}
                             >
                                 <div className="space-y-2">
                                     <div className="flex flex-wrap items-center gap-2.5">
@@ -97,11 +135,10 @@ export default function TicketsPage() {
                                             {t.bookingCode}
                                         </span>
                                         <span
-                                            className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase ${
-                                                isCancelled
-                                                    ? 'bg-rose-500/15 text-rose-400 border border-rose-500/30'
-                                                    : 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
-                                            }`}
+                                            className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase ${isCancelled
+                                                ? 'bg-rose-500/15 text-rose-400 border border-rose-500/30'
+                                                : 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                                                }`}
                                         >
                                             {isCancelled ? 'Cancelled & Refunded' : 'Confirmed'}
                                         </span>
@@ -152,14 +189,33 @@ export default function TicketsPage() {
                                     </div>
 
                                     {!isCancelled && (
-                                        <div className="flex items-center gap-2">
+                                        <div className="flex flex-wrap items-center justify-end gap-2">
                                             <button
                                                 onClick={() => setActiveTicket(t)}
-                                                className="flex items-center gap-1.5 rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-bold text-slate-950 hover:bg-emerald-400 cursor-pointer"
+                                                className="flex items-center gap-1.5 rounded-xl bg-emerald-500 px-3 py-2 text-xs font-bold text-slate-950 hover:bg-emerald-400 cursor-pointer"
                                             >
                                                 <QrCode className="h-4 w-4" />
-                                                <span>M-Ticket QR</span>
+                                                <span>QR</span>
                                             </button>
+                                            <button
+                                                onClick={() => handleDownloadPdf(t)}
+                                                disabled={downloadingId === t._id}
+                                                className="flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-700 disabled:opacity-50 cursor-pointer"
+                                            >
+                                                <Download className="h-3.5 w-3.5" />
+                                                <span>{downloadingId === t._id ? '...' : 'PDF'}</span>
+                                            </button>
+                                            {t.whatsappShareUrl && (
+                                                <a
+                                                    href={t.whatsappShareUrl}
+                                                    target="_blank"
+                                                    rel="noreferrer"
+                                                    className="flex items-center gap-1 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/20"
+                                                >
+                                                    <MessageCircle className="h-3.5 w-3.5" />
+                                                    <span>WhatsApp</span>
+                                                </a>
+                                            )}
                                             <button
                                                 onClick={() => handleCancel(t._id)}
                                                 className="flex items-center gap-1 rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-300 hover:bg-rose-500/20 cursor-pointer"

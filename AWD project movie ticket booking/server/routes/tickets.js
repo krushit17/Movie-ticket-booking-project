@@ -6,6 +6,8 @@ const Ticket = require('../models/Ticket');
 const Payment = require('../models/Payment');
 const { authMiddleware } = require('../middleware/auth');
 const { sendBookingEmail } = require('../services/emailService');
+const { generateTicketPdfBuffer } = require('../services/pdfTicketService');
+const { sendWhatsAppConfirmation, buildWhatsAppShareUrl } = require('../services/whatsappService');
 const { isValidSeatId, calculateOrderTotals, generateBookingCode } = require('../utils/seats');
 
 const router = express.Router();
@@ -130,7 +132,30 @@ router.get('/', authMiddleware, async (req, res, next) => {
             : { userId: req.user._id };
 
         const tickets = await Ticket.find(query).sort({ bookingDate: -1 }).lean();
-        return res.json(tickets);
+        const enriched = tickets.map((t) => ({
+            ...t,
+            whatsappShareUrl: buildWhatsAppShareUrl(t, t.phone)
+        }));
+        return res.json(enriched);
+    } catch (err) {
+        return next(err);
+    }
+});
+
+// Authenticated: generate and download PDF M-Ticket with embedded QR code
+router.get('/:id/pdf', authMiddleware, async (req, res, next) => {
+    try {
+        const ticket = await Ticket.findById(req.params.id).lean();
+        if (!ticket) return res.status(404).json({ error: 'Ticket not found.' });
+
+        if (ticket.userId.toString() !== req.user._id && req.user.role !== 'admin') {
+            return res.status(403).json({ error: 'Not authorized to download this ticket.' });
+        }
+
+        const pdfBuffer = await generateTicketPdfBuffer(ticket);
+        res.setHeader('Content-Type', 'application/pdf');
+        res.setHeader('Content-Disposition', `attachment; filename="${ticket.bookingCode}.pdf"`);
+        return res.send(pdfBuffer);
     } catch (err) {
         return next(err);
     }

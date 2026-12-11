@@ -1,4 +1,5 @@
 const nodemailer = require('nodemailer');
+const { generateTicketPdfBuffer } = require('./pdfTicketService');
 
 let transporter = null;
 
@@ -21,7 +22,19 @@ async function sendBookingEmail(to, ticket) {
         return { sent: false, skipped: true };
     }
 
-    const from = process.env.SMTP_FROM || `"Kruzx Cinema" <${process.env.SMTP_USER}>`;
+    const from = process.env.SMTP_FROM || `"Kruzx Show" <${process.env.SMTP_USER}>`;
+    let attachments = [];
+    try {
+        const pdfBuffer = await generateTicketPdfBuffer(ticket);
+        attachments = [{
+            filename: `${ticket.bookingCode}.pdf`,
+            content: pdfBuffer,
+            contentType: 'application/pdf'
+        }];
+    } catch (pdfErr) {
+        console.warn(`PDF generation for email failed: ${pdfErr.message}`);
+    }
+
     const mailOptions = {
         from,
         to,
@@ -30,7 +43,7 @@ async function sendBookingEmail(to, ticket) {
             <div style="font-family: Arial, sans-serif; max-width: 520px; margin: auto; background: #0f172a; color: #f8fafc; padding: 28px; border-radius: 14px; border: 1px solid #1e293b;">
                 <h2 style="color: #10b981; margin-top: 0;">Booking Confirmed</h2>
                 <p>Hi <strong>${ticket.customerName}</strong>,</p>
-                <p>Your seats are confirmed for <strong>${ticket.movieTitle}</strong>.</p>
+                <p>Your seats are confirmed for <strong>${ticket.movieTitle}</strong>. Your QR M-Ticket PDF is attached to this email.</p>
                 <table style="width:100%; margin: 18px 0; border-collapse: collapse;">
                     <tr style="border-bottom: 1px solid #1e293b;">
                         <td style="padding: 8px 0; color: #94a3b8;">Booking Code</td>
@@ -57,9 +70,10 @@ async function sendBookingEmail(to, ticket) {
                         <td style="padding: 8px 0; font-weight: bold; color: #10b981;">₹${Number(ticket.totalPaid).toFixed(2)}</td>
                     </tr>
                 </table>
-                <p style="color: #94a3b8; font-size: 13px;">Show your QR M-Ticket at the cinema entrance.</p>
+                <p style="color: #94a3b8; font-size: 13px;">Show the attached PDF QR pass at the cinema entrance.</p>
             </div>
-        `
+        `,
+        attachments
     };
 
     try {

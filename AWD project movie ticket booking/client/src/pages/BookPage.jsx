@@ -45,6 +45,7 @@ export default function BookPage() {
     const [socketNotice, setSocketNotice] = useState('');
     const [customerName, setCustomerName] = useState(user?.name || '');
     const [email, setEmail] = useState(user?.email || '');
+    const [phone, setPhone] = useState('');
     const [nowMs, setNowMs] = useState(Date.now());
 
     // Payment gateway state
@@ -227,10 +228,16 @@ export default function BookPage() {
                 ...verificationPayload,
                 customerName,
                 email,
+                phone,
                 holderId
             });
             setPendingOrder(null);
-            navigate('/tickets', { state: { newTicketId: res.ticket._id } });
+            navigate('/tickets', {
+                state: {
+                    newTicketId: res.ticket._id,
+                    notifications: res.notifications
+                }
+            });
         } catch (err) {
             setError(err.message);
             setPendingOrder(null);
@@ -615,6 +622,18 @@ export default function BookPage() {
                                                 value={email}
                                                 onChange={(e) => setEmail(e.target.value)}
                                                 className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="mb-1 block text-xs font-semibold text-slate-300">
+                                                WhatsApp Number (Optional)
+                                            </label>
+                                            <input
+                                                type="tel"
+                                                value={phone}
+                                                onChange={(e) => setPhone(e.target.value)}
+                                                placeholder="10-digit mobile for WhatsApp"
+                                                className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder-slate-600 focus:border-emerald-500 focus:outline-none"
                                             />
                                         </div>
                                     </div>
