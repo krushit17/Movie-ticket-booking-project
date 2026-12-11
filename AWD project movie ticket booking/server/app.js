@@ -16,6 +16,7 @@ const adminRoutes = require('./routes/admin');
 
 function createApp({ seatLockManager } = {}) {
     const app = express();
+    app.set('trust proxy', 1);
     const lockManager = seatLockManager || new SeatLockManager(Number(process.env.SEAT_LOCK_TTL_MS) || 300000);
     app.set('seatLockManager', lockManager);
 
@@ -23,9 +24,11 @@ function createApp({ seatLockManager } = {}) {
         contentSecurityPolicy: false
     }));
 
-    const allowedOrigin = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
+    const corsOrigin = process.env.CLIENT_ORIGIN
+        ? process.env.CLIENT_ORIGIN.split(',').map(s => s.trim()).filter(Boolean)
+        : true;
     app.use(cors({
-        origin: [allowedOrigin, 'http://localhost:3000', 'http://127.0.0.1:5173'],
+        origin: corsOrigin,
         credentials: true
     }));
 

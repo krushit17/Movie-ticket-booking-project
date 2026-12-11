@@ -10,21 +10,29 @@ const { seedDatabase } = require('./server/seed');
 
 const PORT = Number(process.env.PORT) || 3000;
 const MONGO_URI = process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/kruzx_cinema';
-const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
+const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN || '';
 const SEAT_LOCK_TTL_MS = Number(process.env.SEAT_LOCK_TTL_MS) || 300000;
+
+function maskMongoUri(uri) {
+    return uri.replace(/\/\/([^:]+):([^@]+)@/, '//***:***@');
+}
 
 async function startServer() {
     await mongoose.connect(MONGO_URI);
-    console.log(`Connected to MongoDB: ${MONGO_URI}`);
+    console.log(`Connected to MongoDB: ${maskMongoUri(MONGO_URI)}`);
     await seedDatabase();
 
     const seatLockManager = new SeatLockManager(SEAT_LOCK_TTL_MS);
     const app = createApp({ seatLockManager });
     const httpServer = http.createServer(app);
 
+    const allowedOrigins = CLIENT_ORIGIN
+        ? CLIENT_ORIGIN.split(',').map(s => s.trim()).filter(Boolean)
+        : true;
+
     const io = new Server(httpServer, {
         cors: {
-            origin: [CLIENT_ORIGIN, 'http://localhost:3000', 'http://127.0.0.1:5173'],
+            origin: allowedOrigins,
             methods: ['GET', 'POST'],
             credentials: true
         }
